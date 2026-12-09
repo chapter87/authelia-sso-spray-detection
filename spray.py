@@ -16,7 +16,7 @@ Scenarios (all tag the attacker source via X-Forwarded-For so same_srcip holds):
 The valid password is read from env AUTHELIA_VALID_PW (never hard-coded), so this file
 is safe to publish. VALID_USER defaults to 'alice'.
 """
-import json, os, sys, time, urllib.request, urllib.error
+import json, os, random, string, sys, time, urllib.request, urllib.error
 
 BASE = os.environ.get("AUTHELIA_URL", "http://127.0.0.1:18095")
 VALID_USER = os.environ.get("AUTHELIA_VALID_USER", "alice")
@@ -51,18 +51,23 @@ def attempt(ip, user, pw):
     return ok
 
 
-def do_spray(ip):
-    print(f"[spray] {SPRAY_PW!r} across {SPRAY_USERS} from {ip}")
-    n = 0
-    for u in SPRAY_USERS:
-        if attempt(ip, u.strip(), SPRAY_PW):
-            n += 1
-        time.sleep(0.2)
-    # hammer one user past the per-user retry limit to force a regulation ban
-    for _ in range(3):
-        attempt(ip, SPRAY_USERS[0].strip(), SPRAY_PW)
-        time.sleep(0.2)
-    print(f"[spray] done ({len(SPRAY_USERS)+3} attempts)")
+def do_spray(ip, n=12):
+    # Spray UNIQUE (synthetic) usernames per run. A real spray hits many accounts once
+    # each; using a fresh token per run also guarantees each attempt is a first-seen
+    # failure (auth_fail), not a regulation ban left over from a previous run -- a ban
+    # replaces the fail event and would starve the fail-frequency correlation. The volume
+    # also keeps well above the rule threshold even if the UDP feed drops a datagram.
+    tok = "".join(random.choices(string.ascii_lowercase, k=5))
+    print(f"[spray] {SPRAY_PW!r} across {n} accounts (tag {tok}) from {ip}")
+    for i in range(n):
+        attempt(ip, f"{SPRAY_USERS[i % len(SPRAY_USERS)].strip()}.{tok}{i}", SPRAY_PW)
+        time.sleep(0.15)
+    # hammer one fresh account past the per-user retry limit to force a regulation ban
+    victim = f"victim.{tok}"
+    for _ in range(4):
+        attempt(ip, victim, SPRAY_PW)
+        time.sleep(0.15)
+    print(f"[spray] done ({n + 4} attempts)")
 
 
 def do_login(ip):
