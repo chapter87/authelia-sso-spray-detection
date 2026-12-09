@@ -1,0 +1,11 @@
+<!-- Wazuh decoder for the authelia_forward.py syslog feed.
+     Drop into /var/ossec/etc/decoders/ on the manager. -->
+<decoder name="authelialab">
+  <program_name>^authelialab$</program_name>
+</decoder>
+
+<decoder name="authelialab-fields">
+  <parent>authelialab</parent>
+  <regex>src=(\S+) event=(\S+) path=(\S+) remote=(\S+) from=(\S+)</regex>
+  <order>au_src,au_event,au_user,srcip,au_from</order>
+</decoder>

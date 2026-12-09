@@ -1,0 +1,5 @@
+config/
+state/
+*.pyc
+__pycache__/
+notification.txt
